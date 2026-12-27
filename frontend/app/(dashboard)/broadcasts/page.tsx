@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Send, Trash2 } from "lucide-react";
+import { Plus, Send, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useDashboardLanguage } from "@/components/layout/LanguageContext";
@@ -23,6 +23,12 @@ interface Broadcast {
   failed_count: number;
 }
 
+interface BroadcastButton {
+  label_en: string;
+  label_am: string;
+  url: string;
+}
+
 interface Template {
   id: string;
   name: string;
@@ -30,6 +36,7 @@ interface Template {
   body_en: string;
   title_am: string;
   body_am: string;
+  buttons?: BroadcastButton[];
 }
 
 interface MediaAsset {
@@ -47,6 +54,7 @@ export default function BroadcastsPage() {
   const [contentEn, setContentEn] = useState("");
   const [contentAm, setContentAm] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
+  const [buttons, setButtons] = useState<BroadcastButton[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<Broadcast | null>(null);
 
   const { data: broadcasts } = useQuery({
@@ -71,6 +79,7 @@ export default function BroadcastsPage() {
     setTitle(tpl.name);
     setContentEn(`<b>${tpl.title_en}</b>\n\n${tpl.body_en}`);
     setContentAm(`<b>${tpl.title_am}</b>\n\n${tpl.body_am}`);
+    setButtons(tpl.buttons?.length ? tpl.buttons.map((b) => ({ label_en: b.label_en || "", label_am: b.label_am || "", url: b.url || "" })) : []);
   }
 
   const createBroadcast = useMutation({
@@ -84,6 +93,7 @@ export default function BroadcastsPage() {
           content_en: contentEn,
           content_am: contentAm,
           scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
+          buttons: buttons.filter((b) => (b.label_en.trim() || b.label_am.trim()) && b.url.trim()),
           target_audience: { languages: ["en", "am"], subscribed_only: true },
         }),
       }),
@@ -95,6 +105,7 @@ export default function BroadcastsPage() {
       setContentEn("");
       setContentAm("");
       setScheduledAt("");
+      setButtons([]);
       qc.invalidateQueries({ queryKey: ["broadcasts"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -165,6 +176,54 @@ export default function BroadcastsPage() {
               <option key={a.id} value={a.id}>{a.file_name} ({a.media_type})</option>
             ))}
           </select>
+          <div className="md:col-span-2 space-y-2 rounded-md border border-border p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-muted-foreground">Inline Buttons (Optional)</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setButtons((prev) => [...prev, { label_en: "", label_am: "", url: "https://" }])}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Add Inline Button
+              </Button>
+            </div>
+            {buttons.map((btn, idx) => (
+              <div key={idx} className="grid gap-2 sm:grid-cols-[1fr_1fr_1.5fr_auto]">
+                <Input
+                  placeholder="English label"
+                  value={btn.label_en}
+                  onChange={(e) =>
+                    setButtons((prev) => prev.map((b, i) => (i === idx ? { ...b, label_en: e.target.value } : b)))
+                  }
+                />
+                <Input
+                  placeholder="Amharic label"
+                  value={btn.label_am}
+                  onChange={(e) =>
+                    setButtons((prev) => prev.map((b, i) => (i === idx ? { ...b, label_am: e.target.value } : b)))
+                  }
+                />
+                <Input
+                  placeholder="https://..."
+                  value={btn.url}
+                  onChange={(e) =>
+                    setButtons((prev) => prev.map((b, i) => (i === idx ? { ...b, url: e.target.value } : b)))
+                  }
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Remove button"
+                  onClick={() => setButtons((prev) => prev.filter((_, i) => i !== idx))}
+                >
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </div>
+            ))}
+          </div>
           <div className="md:col-span-2">
             <Button onClick={() => createBroadcast.mutate()} disabled={!title || !contentEn || !contentAm}>
               {scheduledAt ? t("scheduleBroadcast") : t("saveDraft")}
