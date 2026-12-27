@@ -50,12 +50,30 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { resolvedTheme, setTheme } = useTheme();
   const { lang, setLang, t } = useDashboardLanguage();
   const [mounted, setMounted] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    const supabase = createSupabaseBrowserClient();
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) {
+        router.replace("/login");
+      } else {
+        setAuthChecked(true);
+      }
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        setAuthChecked(false);
+        router.replace("/login");
+      } else {
+        setAuthChecked(true);
+      }
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [router]);
 
   const isDark = mounted && resolvedTheme === "dark";
 
@@ -63,6 +81,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     const supabase = createSupabaseBrowserClient();
     await supabase.auth.signOut();
     router.push("/login");
+  }
+
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+        Checking session...
+      </div>
+    );
   }
 
   return (

@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getApiBase } from "@/lib/api";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 import type { PaginatedUsers, TelegramUser } from "@/types";
 
@@ -66,7 +66,7 @@ export default function UsersPage() {
     const supabase = createSupabaseBrowserClient();
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData.session?.access_token;
-    const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+    const base = getApiBase();
     const res = await fetch(`${base}/api/v1/users/export`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
