@@ -32,10 +32,15 @@ def get_current_admin(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing bearer token.")
 
     settings = get_settings()
+    user_id: str | None = None
     if settings.SUPABASE_JWT_SECRET:
-        claims = verify_supabase_jwt(credentials.credentials)
-        user_id = claims.get("sub")
-    else:
+        try:
+            claims = verify_supabase_jwt(credentials.credentials)
+            user_id = claims.get("sub")
+        except HTTPException:
+            user_id = None
+
+    if not user_id:
         try:
             user_resp = db.auth.get_user(credentials.credentials)
             user_id = user_resp.user.id if user_resp and user_resp.user else None
